@@ -24,6 +24,15 @@ FEEDS = [
     ("", g('ICMR OR "health ministry" India (vaccine OR virus OR outbreak) when:5d'), ["health"]),
     ("", g('"PGT" OR "TGT" OR "assistant professor" (biology OR zoology OR botany) recruitment when:14d'), ["teach"]),
 ]
+OUT2 = OUT.with_name("gazette.json")
+tp = lambda t, hi=False: f"https://news.google.com/rss/headlines/section/topic/{t}?" + ("hl=hi&gl=IN&ceid=IN:hi" if hi else "hl=en-IN&gl=IN&ceid=IN:en")
+# the comic newspaper: general news, one section each
+PAPER = [
+    ("", tp("NATION"), "india"), ("The Hindu", "https://www.thehindu.com/news/national/feeder/default.rss", "india"),
+    ("", tp("WORLD"), "world"), ("BBC News", "https://feeds.bbci.co.uk/news/world/rss.xml", "world"),
+    ("", tp("BUSINESS"), "money"), ("", tp("SPORTS"), "sport"), ("", tp("SCIENCE"), "science"), ("", tp("TECHNOLOGY"), "science"),
+    ("", tp("ENTERTAINMENT"), "cinema"), ("", tp("HEALTH"), "health"), ("", "https://news.google.com/rss?hl=hi&gl=IN&ceid=IN:hi", "hindi"), ("", tp("NATION", True), "hindi"),
+]
 RULES = [
     ("net", r"CSIR[- ](UGC[- ])?NET|\bJRF\b|DBT[- ]BET|\bGATE\b.*(life|biotech)"),
     ("neet", r"\bNEET[- ]?(UG)?\b(?!.*\bPG\b)"),
@@ -67,7 +76,7 @@ def tag(title, url, base):
             return []
     return sorted(cats)
 
-def parse(raw, source, base):
+def parse(raw, source, base, plain=False):
     out = []
     if b"<!DOCTYPE" in raw[:2000].upper() and b"<RSS" not in raw[:4000].upper():
         return out
@@ -87,9 +96,9 @@ def parse(raw, source, base):
         src = source or clean(f.get("source")) or "Google News"
         if not source and title.endswith(" - " + src):
             title = title[: -len(src) - 3]
-        cats = tag(title, link, base) if title else []
+        cats = (base if plain else tag(title, link, base)) if title else []
         if cats and re.match(r"https?://", link) and d:
-            out.append({"t": title[:240], "u": link, "s": src[:60], "d": d.strftime("%Y-%m-%dT%H:%M:%SZ"), "c": cats})
+            out.append({"t": title[:240], "u": link, "s": src[:60], "d": d.strftime("%Y-%m-%dT%H:%M:%SZ"), "c": cats[0] if plain else cats})
     return out
 
 def one(feed):
@@ -121,7 +130,44 @@ def merge(new, old, now=None):
     out.sort(key=lambda x: x["d"], reverse=True)
     return out[:260]
 
+def paper():
+    """Newest headlines for each section, no more than four from one source in a section."""
+    old = []
+    if OUT2.exists():
+        try:
+            old = json.loads(OUT2.read_text("utf-8")).get("items", [])
+        except Exception:
+            pass
+    def read(f):
+        try:
+            l = parse(get(f[1]), f[0], [f[2]], plain=True)
+            print(f"{len(l):3d}  {f[2]:8s} {f[1][:80]}")
+            return l
+        except Exception as e:
+            print(f"FAIL {f[2]} {f[1][:80]}  {type(e).__name__}: {e}")
+            return []
+    with ThreadPoolExecutor(6) as ex:
+        got = [x for l in ex.map(read, PAPER) for x in l]
+    if not got:
+        print("No paper today, keeping the old one.")
+        return
+    now, out, seen = datetime.now(timezone.utc), [], set()
+    for sec in dict.fromkeys(p[2] for p in PAPER):
+        per, n = {}, 0
+        # feeds list the bigger stories first, so order is kept within a day
+        l = [x for x in got if x["c"] == sec] or [x for x in old if x["c"] == sec]
+        l = [x for x in l if now - timedelta(days=3) <= when(x["d"]) <= now + timedelta(hours=2)]
+        for x in l:
+            k = re.sub(r"\W", "", x["t"].lower())[:70]
+            if k in seen or per.get(x["s"], 0) >= 4 or n >= 34:
+                continue
+            seen.add(k); per[x["s"]] = per.get(x["s"], 0) + 1; n += 1
+            out.append(x)
+    OUT2.write_text(json.dumps({"updated": now.strftime("%Y-%m-%dT%H:%M:%SZ"), "items": out}, ensure_ascii=False, indent=0), "utf-8")
+    print(len(out), "headlines in the gazette")
+
 def main():
+    paper()
     old = []
     if OUT.exists():
         try:
