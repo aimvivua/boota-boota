@@ -4,6 +4,7 @@ A private study, teaching and leisure app. It opens with a password.
 
 - `index.html` is the whole app, encrypted.
 - `data/news.json` holds biology, exam and wildlife headlines. The workflow in `.github/workflows/news.yml` refreshes it five times a day.
+- `data/gazette.json` holds general headlines for the comic newspaper, refreshed by the same workflow.
 - `data/notices.json` is for checked updates. Add one like this, newest first, and change `updated`:
 
 ```json
