@@ -14,3 +14,8 @@ A private study, teaching and leisure app. It opens with a password.
 ```
 
 To refresh the news by hand, open Actions, choose "Collect biology news" and press Run workflow.
+
+## What's inside, briefly
+
+- GATE 2027: the EY paper and the XL paper (XL0 Chemistry, XL2 Botany, XL4 Zoology) plus General Aptitude, topic by topic from the official IIT Madras syllabus PDFs, with MCQ, MSQ and NAT practice marked the GATE way, a timed mock with a question palette, a number lab and a day-by-day plan.
+- The craft of teaching: notes on how to teach, each with the research behind it and a Biology example, and classroom tools (5E lesson builder, exit tickets, hinge questions, a think-pair-share timer, misconceptions to name aloud, a teaching diary).
